@@ -31,7 +31,7 @@ public class Cliente {
     private void escuchar() {
         try {
             while (true) {
-                Msj msj = (Msj) Entrada.readObject();
+                Mensaje msj = (Mensaje) Entrada.readObject();
                 receptor.recibirMsj(msj);
             }
         } catch (Exception e) {
@@ -49,7 +49,7 @@ public class Cliente {
         hilo.start();
     }
 
-    public synchronized void enviar(Msj msj) throws IOException {
+    public synchronized void enviar(Mensaje msj) throws IOException {
         Salida.writeObject(msj);
         Salida.flush();
     }
