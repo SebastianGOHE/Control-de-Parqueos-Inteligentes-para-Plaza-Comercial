@@ -4,66 +4,100 @@ import java.time.*;
 import java.util.*;
 
 public class Servidor {
-    
+
+    private static final int PUERTO = 8080;
+
     private double recaudacionDia = 0;
     private int contadorTickets = 0;
 
     private Parqueo parqueo;
-    
+
     private ArrayList<Manejador> conectados = new ArrayList<>();
-    
+
     public Servidor(int capacidad){
         this.parqueo = new Parqueo(capacidad);
     }
 
     public void iniciar(){
-        try {
-            ServerSocket servidor = new ServerSocket(8080);
-            IO.println("EL SERVIDOR SE ENCUENTRA ACTIVO EN EL PUERTO: 8080" + " | CAPACIDAD " + parqueo.getCapacidad());
-            
+        try (ServerSocket servidor = new ServerSocket(PUERTO)) {
+            System.out.println("EL SERVIDOR SE ENCUENTRA ACTIVO EN EL PUERTO: " + PUERTO);
+
             while(true){
-                Socket cliente = servidor.accept();
+                try { 
+                    Socket cliente = servidor.accept();
 
-                Manejador manejador = new Manejador(cliente, this);
-                synchronized (conectados){ 
-                    conectados.add(manejador);
+                    Manejador manejador = new Manejador(cliente, this);
+                    synchronized (conectados){
+                        conectados.add(manejador);
+                    }
+
+                    manejador.start();
+                } catch (IOException e){
+                    System.out.println("ERROR CON UN CLIENTE: " + e.getMessage());
                 }
-
-                manejador.start();
             }
         } catch (IOException e){
-            IO.println("HA OCURRIDO UN ERROR EN EL SERVIDOR: " + e.getMessage());
+            System.out.println("HA OCURRIDO UN ERROR EN EL SERVIDOR: " + e.getMessage());
         }
     }
 
     private void entrada(Mensaje msj, Manejador origen){
-        String numero = nuevoTicket();
-        LocalDateTime horaEntrada = LocalDateTime.of(LocalDate.now(), msj.getHoraEntrada());
 
-        Vehiculo vehiculo;
-
-        if(msj.getTipoVehiculo().equals("MOTO")){
-            vehiculo = new Moto(msj.getPlaca(), numero);
-        } else {
-            vehiculo = new Auto(msj.getPlaca(), numero);
+        if(msj.getHoraEntrada() == null || msj.getTipoVehiculo() == null || msj.getPlaca() == null){
+            error(origen, "DATOS DE ENTRADA INCOMPLETOS");
+            return;
         }
 
-        TicketParqueo ticket = new TicketParqueo(numero, vehiculo, horaEntrada);
+        String placa = msj.getPlaca().trim().toUpperCase();              
+        String tipoVehiculo = msj.getTipoVehiculo().trim().toUpperCase(); 
+
+        if(placa.isEmpty()){ 
+            error(origen, "ESCRIBA LA PLACA DEL VEHICULO!");
+            return;
+        }
+
+        if(!tipoVehiculo.equals("AUTO") && !tipoVehiculo.equals("MOTO")){ 
+            error(origen, "TIPO DE VEHICULO INVALIDO: " + msj.getTipoVehiculo());
+            return;
+        }
+
+        LocalDateTime horaEntrada = LocalDateTime.of(LocalDate.now(), msj.getHoraEntrada());
+        TicketParqueo ticket;
 
         try {
-            parqueo.ingresarVehiculo(ticket);
+            synchronized(this){ 
+                String numero = nuevoTicket();
+
+                Vehiculo vehiculo;
+                if(tipoVehiculo.equals("MOTO")){
+                    vehiculo = new Moto(placa, numero);
+                } else {
+                    vehiculo = new Auto(placa, numero);
+                }
+
+                ticket = new TicketParqueo(numero, vehiculo, horaEntrada);
+
+                try {
+                    parqueo.ingresarVehiculo(ticket);
+                } catch (ParqueoLlenoException | PlacaDuplicadaException e){
+                    contadorTickets--;
+                    throw e;
+                }
+            }
+
             Mensaje resp = nuevoMensaje("ENTRADA_OK");
             resp.setTicket(ticket);
             origen.enviar(resp);
 
-            IO.println("Entrada: " + vehiculo.getPlaca() + " Ticket " + numero);
+            System.out.println("Entrada: " + placa + " Ticket " + ticket.getID());
             notificar(estadoActual());
 
             if(parqueo.getCuposDisponibles() == 0){
                 notificar(nuevoMensaje("LLENO"));
             }
 
-
+        } catch (PlacaDuplicadaException e){ 
+            error(origen, e.getMessage());
         } catch (ParqueoLlenoException e){
             error(origen, e.getMessage());
             notificar(nuevoMensaje("LLENO"));
@@ -73,15 +107,27 @@ public class Servidor {
 
     private void salida(Mensaje msj, Manejador origen){
 
+        if(msj.getIdTicket() == null || msj.getHoraSalida() == null){
+            error(origen, "DATOS DE SALIDA INCOMPLETOS");
+            return;
+        }
+
+        String idTicket = msj.getIdTicket().trim();
+        if(idTicket.matches("\\d{1,4}")){ 
+            idTicket = String.format("%04d", Integer.parseInt(idTicket));
+        }
+
         try{
-            TicketParqueo ticket = parqueo.buscarTicket(msj.getIdTicket());
+            TicketParqueo ticket = parqueo.buscarTicket(idTicket);
 
             if(ticket == null){
-                throw new TicketExtraviadoException("Ticket no encontrado: " + msj.getIdTicket());
+                throw new TicketExtraviadoException("Ticket no encontrado: " + idTicket);
             }
 
             LocalDateTime hora = LocalDateTime.of(LocalDate.now(), msj.getHoraSalida());
             double monto = ticket.calcularMontoPagar(hora);
+
+            boolean estabaLleno = parqueo.getCuposDisponibles() <= 0; 
 
             if(parqueo.sacarVehiculo(ticket.getID()) == null){
                 throw new TicketExtraviadoException("ESE TICKET YA FUE PAGADO: " + ticket.getID());
@@ -94,21 +140,26 @@ public class Servidor {
             resp.setMonto(monto);
             origen.enviar(resp);
 
-            IO.println("Salida: ticket " + ticket.getID() + " cobraron RD$ " + monto);
+            System.out.println("Salida: ticket " + ticket.getID() + " cobraron RD$ " + monto);
             notificar(estadoActual());
 
-            if(parqueo.getCuposDisponibles() == 1) {
+            if(estabaLleno){ 
                 notificar(nuevoMensaje("DISPONIBLE"));
             }
 
         } catch (TicketExtraviadoException e){
             error(origen, e.getMessage());
         } catch (TiempoEstacionamientoInvalido e){
-            error(origen, e.getMessage() + " La hora de salida debe ser mayor a la de entrada");
+            error(origen, e.getMessage() + " La hora de salida debe ser mayor a la de entrada"); 
         }
     }
 
     public void procesar(Mensaje msj, Manejador origen){
+
+        if(msj.getTipo() == null){ 
+            return;
+        }
+
         switch(msj.getTipo()){
             case "ENTRADA":
                 entrada(msj, origen);
@@ -119,8 +170,11 @@ public class Servidor {
             case "CIERRE":
                 cierre(origen);
                 break;
+            case "CAPACIDAD":
+                cambiarCapacidad(msj, origen);
+                break;
             default:
-                IO.println(msj.getTipo());
+                System.out.println(msj.getTipo());
         }
     }
 
@@ -136,7 +190,6 @@ public class Servidor {
     public synchronized double getTotal(){
         return recaudacionDia;
     }
-        
 
     public Parqueo getParqueo(){
         return parqueo;
@@ -156,8 +209,9 @@ public class Servidor {
 
     public Mensaje estadoActual(){
         Mensaje msj = nuevoMensaje("ACTUALIZACION");
-        msj.setCapacidad(parqueo.getCuposDisponibles());
-        msj.setMonto(getTotal());
+        msj.setCapacidad(parqueo.getCapacidad());         
+        msj.setCuposDisp(parqueo.getCuposDisponibles());   
+        msj.setRecaudado(getTotal());                      
         return msj;
     }
 
@@ -175,20 +229,36 @@ public class Servidor {
         }
     }
 
+    private void cambiarCapacidad(Mensaje msj, Manejador origen){
+        try {
+            parqueo.cambiarCapacidad(msj.getCapacidad());
+        } catch (IllegalArgumentException e){
+            error(origen, e.getMessage());
+            return;
+        }
+
+        System.out.println("Nueva capacidad: " + parqueo.getCapacidad());
+        notificar(estadoActual());
+
+        if(parqueo.getCuposDisponibles() == 0){
+            notificar(nuevoMensaje("LLENO"));
+        } else {
+            notificar(nuevoMensaje("DISPONIBLE"));
+        }
+    }
+
     private void cierre(Manejador origen){
         try{
             double dia;
             synchronized(this){
                 dia = recaudacionDia;
-                try (Writer writer = new FileWriter("recaudacion.txt", true)) {
-                    writer.write(String.format(Locale.ROOT, "%.2f%n", dia));
-                }
+                RecaudacionDia.GuardarArchivo(dia); 
                 recaudacionDia = 0;
             }
             Mensaje resp = nuevoMensaje("CIERRE_OK");
             resp.setTexto("Recaudacion guardada: RD$" + String.format("%.2f", dia));
             origen.enviar(resp);
-            
+
             notificar(estadoActual());
         } catch (IOException e){
             error(origen, "NO FUE POSIBLE GUARDAR EL ARCHIVO");
@@ -196,10 +266,20 @@ public class Servidor {
     }
 
     public static void main(String[] args){
-        int capacidad = 5;
+        int capacidad = 10;
 
         if(args.length > 0){
-            capacidad = Integer.parseInt(args[0]);
+            try { 
+                capacidad = Integer.parseInt(args[0]);
+            } catch (NumberFormatException e){
+                System.out.println("CAPACIDAD INVALIDA: " + args[0]);
+                return;
+            }
+        }
+
+        if(capacidad <= 0){ 
+            System.out.println("LA CAPACIDAD DEBE SER MAYOR A 0");
+            return;
         }
 
         Servidor servidor = new Servidor(capacidad);
@@ -209,55 +289,61 @@ public class Servidor {
 
 class Manejador extends Thread {
 
-        private Servidor servidor;
-        private Socket cliente;
+    private Servidor servidor;
+    private Socket cliente;
 
-        private ObjectInputStream entrada;
-        private ObjectOutputStream salida;
+    private ObjectInputStream entrada;
+    private ObjectOutputStream salida;
 
-        public Manejador(Socket cliente, Servidor servidor) throws IOException {
-            this.cliente = cliente;
-            this.servidor = servidor;
-            this.salida = new ObjectOutputStream(cliente.getOutputStream());
-            salida.flush();
-        }
+    public Manejador(Socket cliente, Servidor servidor) throws IOException {
+        this.cliente = cliente;
+        this.servidor = servidor;
+        this.salida = new ObjectOutputStream(cliente.getOutputStream());
+        salida.flush();
+    }
 
-        public void run(){
-            try {
-                entrada = new ObjectInputStream(cliente.getInputStream());
-                IO.println("Cliente conectado");
+    public void run(){
+        try {
+            entrada = new ObjectInputStream(cliente.getInputStream());
+            System.out.println("Cliente conectado");
 
-                enviar(servidor.estadoActual());
+            enviar(servidor.estadoActual());
 
-                if(servidor.getParqueo().getCuposDisponibles() <= 0){
-                    enviar(servidor.nuevoMensaje("LLENO"));
-                }
+            if(servidor.getParqueo().getCuposDisponibles() <= 0){
+                enviar(servidor.nuevoMensaje("LLENO"));
+            }
 
-                while(true){
-                    Mensaje msj = (Mensaje) entrada.readObject();
+            while(true){
+                Mensaje msj = (Mensaje) entrada.readObject();
+                try { 
                     servidor.procesar(msj, this);
-                }
-
-            } catch (Exception e){
-                IO.println("EL CLIENTE SE HA DESCONECTADO!");
-            } finally {
-                servidor.quitar(this);
-                try {
-                    cliente.close();
-                } catch (IOException ignored) {
-                    // El socket ya está cerrado o no se pudo cerrar.
+                } catch (RuntimeException e){
+                    Mensaje error = servidor.nuevoMensaje("ERROR");
+                    error.setTexto("ERROR INTERNO DEL SERVIDOR");
+                    enviar(error);
                 }
             }
-        }
 
-        public synchronized void enviar(Mensaje msj){
-
-            try{
-                salida.writeObject(msj);
-                salida.flush();
-            } catch (IOException e){
-                IO.println("HA OCURRIDO UN ERROR AL ENVIAR EL MENSAJE");
+        } catch (Exception e){
+            System.out.println("EL CLIENTE SE HA DESCONECTADO!");
+        } finally {
+            servidor.quitar(this);
+            try {
+                cliente.close();
+            } catch (IOException ignored) {
             }
         }
+    }
+
+    public synchronized void enviar(Mensaje msj){
+
+        try{
+            salida.reset(); 
+            salida.writeObject(msj);
+            salida.flush();
+        } catch (IOException e){
+            System.out.println("HA OCURRIDO UN ERROR AL ENVIAR EL MENSAJE");
+        }
+    }
 
 }

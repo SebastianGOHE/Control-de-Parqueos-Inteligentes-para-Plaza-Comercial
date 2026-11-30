@@ -5,61 +5,59 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 
 public class Cliente {
-    
-    private ObjectInputStream Entrada;
-    private ObjectOutputStream Salida;
-    private Socket Cliente;
+
+    private ObjectInputStream entrada;
+    private ObjectOutputStream salida;
+    private Socket socket; 
     private ReceptorMsj receptor;
 
-    public Cliente(ReceptorMsj receptor, String host, int puerto) {
-
+    public Cliente(ReceptorMsj receptor, String host, int puerto) throws IOException { 
         this.receptor = receptor;
 
-        try {
-            Cliente = new Socket();
-            Cliente.connect(new InetSocketAddress(host, puerto), 2000);
+        socket = new Socket();
+        socket.connect(new InetSocketAddress(host, puerto), 2000);
 
-            Salida = new ObjectOutputStream(Cliente.getOutputStream());
-            Salida.flush();
+        salida = new ObjectOutputStream(socket.getOutputStream());
+        salida.flush();
 
-            Entrada = new ObjectInputStream(Cliente.getInputStream());
-        } catch (IOException e) {
-            System.out.println(e.getMessage());
-        }
+        entrada = new ObjectInputStream(socket.getInputStream());
+
+        escucharServidor(); 
     }
 
     private void escuchar() {
         try {
             while (true) {
-                Mensaje msj = (Mensaje) Entrada.readObject();
-                receptor.recibirMsj(msj);
+                Mensaje msj = (Mensaje) entrada.readObject();
+                receptor.recibirMensaje(msj); 
             }
         } catch (Exception e) {
-            System.out.println("LA CONEXION CON EL SERVIDOR HA FINALIZADO!");
+            IO.println("LA CONEXION CON EL SERVIDOR HA FINALIZADO!");
         }
     }
 
     public void escucharServidor() {
-
         Thread hilo = new Thread(new Runnable() {
             public void run() {
                 escuchar();
             }
         });
+        hilo.setDaemon(true); 
         hilo.start();
     }
 
     public synchronized void enviar(Mensaje msj) throws IOException {
-        Salida.writeObject(msj);
-        Salida.flush();
+        salida.writeObject(msj);
+        salida.flush();
     }
 
     public void cerrar() {
         try {
-            Cliente.close();
+            if (socket != null) { 
+                socket.close();
+            }
         } catch (IOException e) {
-            IO.println("ERROR!");
+            IO.println("ERROR!"); 
         }
     }
-
 }

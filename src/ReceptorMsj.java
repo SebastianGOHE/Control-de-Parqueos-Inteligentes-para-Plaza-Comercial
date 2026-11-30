@@ -1,3 +1,4 @@
+
 public interface ReceptorMsj {
-    void recibirMsj(Mensaje msj);
+    void recibirMensaje(Mensaje mensaje);
 }

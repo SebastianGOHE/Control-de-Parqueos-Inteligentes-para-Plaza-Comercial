@@ -7,14 +7,11 @@ public class Mensaje implements Serializable {
     private String tipoVehiculo;
     private LocalTime horaEntrada;
     private LocalTime horaSalida;
-
     private String idTicket;
     private String tipo;
     private String msj = "";
-
     private TicketParqueo ticket;
     private double monto;
-
     private int cuposDisponibles;
     private int capacidad;
     private double recaudado;
