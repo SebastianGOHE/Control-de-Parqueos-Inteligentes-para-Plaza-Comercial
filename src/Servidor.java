@@ -48,21 +48,21 @@ public class Servidor {
             return;
         }
 
-        String placa = msj.getPlaca().trim().toUpperCase();              
+        String placa = msj.getPlaca().trim().toUpperCase();  
         String tipoVehiculo = msj.getTipoVehiculo().trim().toUpperCase(); 
 
-        if(placa.isEmpty()){ 
+        if(placa.isEmpty()){
             error(origen, "ESCRIBA LA PLACA DEL VEHICULO!");
             return;
         }
 
-        if(!tipoVehiculo.equals("AUTO") && !tipoVehiculo.equals("MOTO")){ 
+        if(!tipoVehiculo.equals("AUTO") && !tipoVehiculo.equals("MOTO")){
             error(origen, "TIPO DE VEHICULO INVALIDO: " + msj.getTipoVehiculo());
             return;
         }
 
         LocalDateTime horaEntrada = LocalDateTime.of(LocalDate.now(), msj.getHoraEntrada());
-        TicketParqueo ticket;
+        TicketParqueo ticket;   
 
         try {
             synchronized(this){ 
@@ -209,9 +209,9 @@ public class Servidor {
 
     public Mensaje estadoActual(){
         Mensaje msj = nuevoMensaje("ACTUALIZACION");
-        msj.setCapacidad(parqueo.getCapacidad());         
-        msj.setCuposDisp(parqueo.getCuposDisponibles());   
-        msj.setRecaudado(getTotal());                      
+        msj.setCapacidad(parqueo.getCapacidad());  
+        msj.setCuposDisp(parqueo.getCuposDisponibles());
+        msj.setRecaudado(getTotal()); 
         return msj;
     }
 
@@ -237,7 +237,7 @@ public class Servidor {
             return;
         }
 
-        System.out.println("Nueva capacidad: " + parqueo.getCapacidad());
+        IO.println("Nueva capacidad: " + parqueo.getCapacidad());
         notificar(estadoActual());
 
         if(parqueo.getCuposDisponibles() == 0){

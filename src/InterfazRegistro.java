@@ -21,7 +21,7 @@ import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 
-public class InterfazRegistro implements ReceptorMsj { 
+public class InterfazRegistro implements ReceptorMsj {
     private JFrame ventana;
     private JRadioButton rbAuto;
     private JRadioButton rbMoto;
@@ -31,12 +31,12 @@ public class InterfazRegistro implements ReceptorMsj {
     private JLabel etiquetaBarrera;
     private JButton btnSensor;
     private JButton btnCapacidad;
-    private Cliente cliente; 
+    private Cliente cliente;
     private static final DateTimeFormatter FORMATO_HORA = DateTimeFormatter.ofPattern("H:mm").withResolverStyle(ResolverStyle.STRICT); 
 
     public InterfazRegistro() {
 
-        ventana = new JFrame("DISPENSADOR DE ENTRADA");
+        ventana = new JFrame("ENTRADA PARQUEO");
         ventana.setSize(450, 500);
         ventana.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         ventana.setLocationRelativeTo(null);
@@ -45,7 +45,7 @@ public class InterfazRegistro implements ReceptorMsj {
         panel.setLayout(new GridLayout(8, 1, 10, 10));
         panel.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
 
-        JLabel etiqueta = new JLabel("REGISTRO DE VEHICULO", SwingConstants.CENTER);
+        JLabel etiqueta = new JLabel("REGISTRO DE VEHICULO", SwingConstants.LEFT);
         rbAuto = new JRadioButton("AUTO", true);
         rbMoto = new JRadioButton("MOTO");
 
@@ -102,7 +102,7 @@ public class InterfazRegistro implements ReceptorMsj {
 
         ventana.add(panel);
 
-        ventana.addWindowListener(new WindowAdapter() {
+        ventana.addWindowListener(new WindowAdapter(){
             @Override
             public void windowClosing(WindowEvent e) {
                 if (cliente != null) {
@@ -169,7 +169,7 @@ public class InterfazRegistro implements ReceptorMsj {
 
             Mensaje mensaje = new Mensaje();
             mensaje.setTipo("ENTRADA");
-            mensaje.setPlaca(placa);
+            mensaje.setPlaca(placa); 
             mensaje.setTipoVehiculo(tipoVehiculo);
             mensaje.setHoraEntrada(horaEntrada);
 

@@ -25,7 +25,7 @@ public class InterfazPago implements ReceptorMsj {
     private JLabel etiquetaCupos;
     private Cliente cliente;
 
-    private static final DateTimeFormatter FORMATO_HORA = DateTimeFormatter.ofPattern("H:mm").withResolverStyle(ResolverStyle.STRICT); 
+    private static final DateTimeFormatter FORMATO_HORA = DateTimeFormatter.ofPattern("H:mm").withResolverStyle(ResolverStyle.STRICT);
     public InterfazPago() {
 
         ventana = new JFrame("CAJERO DE SALIDA");
@@ -37,7 +37,7 @@ public class InterfazPago implements ReceptorMsj {
         panel.setLayout(new GridLayout(6, 1, 10, 15));
         panel.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
 
-        JLabel etiqueta = new JLabel("PAGO DE TICKET", SwingConstants.CENTER);
+        JLabel etiqueta = new JLabel("PAGO DE TICKET", SwingConstants.LEFT);
 
         JPanel panelTicket = new JPanel(new GridLayout(1, 2, 10, 10));
         panelTicket.add(new JLabel("NUMERO DE TICKET: "));

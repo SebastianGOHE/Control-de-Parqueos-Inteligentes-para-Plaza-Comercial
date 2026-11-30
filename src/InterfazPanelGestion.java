@@ -74,7 +74,7 @@ public class InterfazPanelGestion implements ReceptorMsj {
         });
 
         try {
-            cliente = new Cliente(this, "localhost", 8080); 
+            cliente = new Cliente(this, "localhost", 8080);
         } catch (Exception e) {
             JOptionPane.showMessageDialog(null,"NO SE PUDO CONECTAR AL SERVIDOR CENTRAL! VERIFIQUE QUE EL SERVIDOR ESTE INICIADO.");
             ventana.dispose();
@@ -90,7 +90,7 @@ public class InterfazPanelGestion implements ReceptorMsj {
             String tipo = mensaje.getTipo();
 
             if (tipo.equals("ACTUALIZACION")) {
-                int capacidad = mensaje.getCapacidad();  
+                int capacidad = mensaje.getCapacidad();
                 int cupos = mensaje.getCuposDisp();
                 double recaudacion = mensaje.getRecaudado();
 
